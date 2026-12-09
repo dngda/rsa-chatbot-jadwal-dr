@@ -1,14 +1,38 @@
 import streamlit as st
 from typing import Any
 
+from app.gemini import AUTO_MODEL, FALLBACK_MODELS
 
-def render_sidebar() -> dict[str, Any]:
+
+def _format_model_option(option: str) -> str:
+    if option == AUTO_MODEL:
+        return "Auto (Model Tersedia)"
+    return option
+
+
+def render_sidebar(
+    available_models: list[str] | None = None,
+    active_model: str | None = None,
+    models_discovered: bool = False,
+) -> dict[str, Any]:
     """
     Render sidebar with settings and controls.
 
     Returns:
         Dictionary containing sidebar settings
     """
+    candidates = [
+        model for model in (available_models or list(FALLBACK_MODELS))
+        if model and model != AUTO_MODEL
+    ]
+    model_options = [AUTO_MODEL, *dict.fromkeys(candidates)]
+
+    if (
+        "model_select" in st.session_state
+        and st.session_state["model_select"] not in model_options
+    ):
+        st.session_state["model_select"] = AUTO_MODEL
+
     with st.sidebar:
         st.markdown("## 🏥 Jadwal Dokter Chatbot")
         st.caption("AI Assistant Jadwal Dokter RS Akademik UGM")
@@ -16,17 +40,23 @@ def render_sidebar() -> dict[str, Any]:
         st.markdown("### Model")
         model = st.selectbox(
             "Pilih model Gemini:",
-            options=[
-                "gemini-2.5-flash",
-                "gemini-2.5-flash-lite",
-                "gemini-2.5-pro",
-                "gemini-3.1-flash-lite",
-                "gemini-3.5-flash",
-                ],
-            index=3,
+            options=model_options,
+            index=0,
+            format_func=_format_model_option,
             label_visibility="collapsed",
             key="model_select",
         )
+
+        if model == AUTO_MODEL:
+            resolved_model = active_model or (candidates[0] if candidates else FALLBACK_MODELS[0])
+            source_label = (
+                f"{len(candidates)} model tersedia"
+                if models_discovered
+                else "daftar default"
+            )
+            st.caption(f"Aktif: `{resolved_model}` • {source_label}")
+        elif models_discovered:
+            st.caption(f"{len(candidates)} model tersedia dari Gemini API")
 
         st.markdown("### Gemini API Key")
         gemini_api_key = st.text_input(
